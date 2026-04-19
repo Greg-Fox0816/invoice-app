@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fff;
+    --bg2: #f7f7f5;
+    --bg3: #f0efe9;
+    --text: #111;
+    --text2: #555;
+    --text3: #999;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --info-bg: #E6F1FB;
+    --info-text: #185FA5;
+    --success-bg: #EAF3DE;
+    --success-text: #3B6D11;
+    --warning-bg: #FAEEDA;
+    --warning-text: #854F0B;
+    --danger-bg: #FCEBEB;
+    --danger-text: #A32D2D;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+  header { background: var(--bg); border-bottom: 0.5px solid var(--border); padding: 0 2rem; height: 52px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-size: 15px; font-weight: 500; color: var(--text); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .nav-link { font-size: 13px; color: var(--text2); text-decoration: none; }
+  .nav-link:hover { color: var(--text); }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .app { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; }
+
+  .usage-bar-wrap { margin-bottom: 1.25rem; padding: 12px 14px; background: var(--bg2); border-radius: var(--radius); }
+  .usage-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .usage-label { font-size: 12px; color: var(--text2); }
+  .usage-count { font-size: 12px; font-weight: 500; }
+  .usage-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .usage-fill { height: 4px; border-radius: 2px; transition: width 0.3s; }
+  .upgrade-link { font-size: 12px; color: var(--info-text); border: none; background: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 500; padding: 0; }
+  .upgrade-link:hover { text-decoration: underline; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+  .badge-free { background: #E1F5EE; color: #0F6E56; }
+  .badge-pro { background: #EEEDFE; color: #534AB7; }
+
+  .section { margin-bottom: 1.25rem; }
+  .section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  .row.full { grid-template-columns: 1fr; }
+
+  input, textarea, select {
+    width: 100%; font-size: 13px; padding: 7px 10px;
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', sans-serif; outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--border2); }
+  textarea { resize: vertical; min-height: 52px; }
+
+  .items-header { display: grid; grid-template-columns: 1fr 70px 80px 28px; gap: 6px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 4px; }
+  .item-row { display: grid; grid-template-columns: 1fr 70px 80px 28px; gap: 6px; margin-bottom: 4px; align-items: center; }
+  .del-btn { width: 28px; height: 28px; border: 0.5px solid var(--border); border-radius: var(--radius); background: none; color: var(--text3); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .del-btn:hover { background: var(--danger-bg); color: var(--danger-text); border-color: rgba(163,45,45,0.3); }
+  .add-btn { font-size: 12px; color: var(--info-text); border: none; background: none; cursor: pointer; padding: 4px 0; font-family: 'DM Sans', sans-serif; font-weight: 500; }
+  .add-btn:hover { text-decoration: underline; }
+
+  .totals { margin-top: 6px; border-top: 0.5px solid var(--border); padding-top: 10px; }
+  .total-row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; color: var(--text2); }
+  .total-row.grand { font-size: 15px; font-weight: 500; color: var(--text); padding-top: 6px; border-top: 0.5px solid var(--border); margin-top: 4px; }
+  .tax-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; color: var(--text2); }
+
+  .preview-bg { background: var(--bg2); border-radius: var(--radius-lg); padding: 1rem; min-height: 560px; }
+  .inv-doc { background: white; border-radius: 6px; padding: 2rem; font-size: 12px; color: #1a1a1a; font-family: 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; }
+  .inv-brand { font-size: 20px; font-weight: 500; color: #111; }
+  .inv-meta { text-align: right; font-family: 'DM Mono', monospace; font-size: 11px; color: #666; }
+  .inv-meta .inv-num { font-size: 14px; font-weight: 500; color: #111; margin-bottom: 2px; }
+  .inv-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+  .inv-party-label { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: #999; margin-bottom: 4px; }
+  .inv-party-name { font-weight: 500; font-size: 12px; color: #111; }
+  .inv-party-detail { font-size: 11px; color: #666; line-height: 1.5; white-space: pre-line; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+  .inv-table th { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; color: #999; border-bottom: 0.5px solid #e5e5e5; padding: 0 4px 6px; }
+  .inv-table th:last-child, .inv-table td:last-child { text-align: right; }
+  .inv-table td { padding: 5px 4px; font-size: 11px; border-bottom: 0.5px solid #f0f0f0; color: #333; }
+  .inv-totals { margin-left: auto; width: 44%; font-size: 11px; }
+  .inv-tr { display: flex; justify-content: space-between; padding: 2px 0; color: #666; }
+  .inv-tr.grand { font-weight: 500; font-size: 13px; color: #111; border-top: 0.5px solid #e5e5e5; padding-top: 5px; margin-top: 3px; }
+  .inv-footer { margin-top: 1.25rem; padding-top: 10px; border-top: 0.5px solid #f0f0f0; font-size: 10px; color: #aaa; }
+
+  .actions { display: flex; gap: 8px; margin-top: 1rem; }
+  .btn-primary { flex: 1; padding: 9px; font-size: 13px; font-weight: 500; background: #111; color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-secondary { flex: 1; padding: 9px; font-size: 13px; font-weight: 500; background: none; color: var(--text); border: 0.5px solid var(--border2); border-radius: var(--radius); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s; }
+  .btn-secondary:hover { background: var(--bg2); }
+
+  .wall-wrap { min-height: 480px; background: rgba(0,0,0,0.38); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  .wall-card { background: white; border-radius: var(--radius-lg); border: 0.5px solid rgba(0,0,0,0.12); padding: 2rem 1.75rem; max-width: 300px; width: 100%; text-align: center; }
+  .wall-icon { width: 44px; height: 44px; border-radius: 50%; background: var(--warning-bg); margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; }
+  .wall-title { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+  .wall-sub { font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 1.25rem; }
+  .wall-features { text-align: left; margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 6px; }
+  .wall-feature { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 8px; }
+  .check { width: 16px; height: 16px; border-radius: 50%; background: var(--success-bg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .wall-price { font-size: 22px; font-weight: 500; margin-bottom: 2px; }
+  .wall-price-sub { font-size: 12px; color: var(--text3); margin-bottom: 1.25rem; }
+  .wall-cta { width: 100%; padding: 10px; font-size: 14px; font-weight: 500; background: #111; color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: opacity 0.15s; margin-bottom: 8px; }
+  .wall-cta:hover { opacity: 0.85; }
+  .wall-dismiss { font-size: 12px; color: var(--text3); border: none; background: none; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .wall-dismiss:hover { color: var(--text2); }
+
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    header { padding: 0 1rem; }
+    .container { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">InvoiceKit</div>
+  <div class="header-right">
+    <a href="#" class="nav-link">Sign in</a>
+    <button class="btn-primary" style="flex:none;padding:6px 14px;font-size:13px" onclick="showWall(false)">Upgrade to Pro</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="app">
+    <div class="card">
+      <div class="usage-bar-wrap" id="usageBar"></div>
+
+      <div class="section">
+        <div class="section-label">From</div>
+        <div class="row full"><input id="fromName" placeholder="Your name / company" value="Acme Studio"></div>
+        <div class="row full"><textarea id="fromAddress" placeholder="Address, city, country">123 Main St, New York, NY 10001</textarea></div>
+        <div class="row">
+          <input id="fromEmail" placeholder="Email" value="hello@acmestudio.co">
+          <input id="fromPhone" placeholder="Phone" value="+1 555 000 1234">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Bill to</div>
+        <div class="row full"><input id="toName" placeholder="Client name / company" value="Globex Corp"></div>
+        <div class="row full"><textarea id="toAddress" placeholder="Client address">456 Client Ave, San Francisco, CA</textarea></div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Invoice details</div>
+        <div class="row">
+          <input id="invNumber" placeholder="Invoice #" value="INV-001">
+          <input id="invDate" type="date">
+        </div>
+        <div class="row">
+          <input id="dueDate" type="date">
+          <select id="currency">
+            <option value="USD">USD $</option>
+            <option value="EUR">EUR €</option>
+            <option value="GBP">GBP £</option>
+            <option value="CAD">CAD $</option>
+            <option value="AUD">AUD $</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Line items</div>
+        <div class="items-header"><div>Description</div><div>Qty</div><div>Rate</div><div></div></div>
+        <div id="itemsList"></div>
+        <button class="add-btn" onclick="addItem()">+ Add item</button>
+        <div class="totals">
+          <div class="total-row"><span>Subtotal</span><span id="subtotalDisplay">$0.00</span></div>
+          <div class="tax-row">
+            <span>Tax</span>
+            <input type="number" id="taxRate" value="0" min="0" max="100" style="width:52px;padding:3px 6px;font-size:12px">
+            <span style="font-size:12px;color:var(--text3)">%</span>
+            <span style="margin-left:auto" id="taxDisplay">$0.00</span>
+          </div>
+          <div class="total-row grand"><span>Total</span><span id="totalDisplay">$0.00</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Notes</div>
+        <textarea id="notes" placeholder="Payment terms, bank details, thank you note...">Payment due within 30 days. Bank transfer preferred.</textarea>
+      </div>
+    </div>
+
+    <div>
+      <div class="preview-bg" id="previewArea">
+        <div class="inv-doc" id="invPreview"></div>
+      </div>
+      <div class="actions">
+        <button class="btn-secondary" onclick="window.print()">Print</button>
+        <button class="btn-primary" id="downloadBtn" onclick="handleDownload()">Download PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const FREE_LIMIT = 3;
+  const STRIPE_LINK = 'https://buy.stripe.com/YOUR_PAYMENT_LINK';
+
+  let invoiceCount = parseInt(localStorage.getItem('inv_count') || '0');
+  let isPro = localStorage.getItem('inv_pro') === 'true';
+  let wallOpen = false;
+  let items = [
+    { desc: 'Web design', qty: 1, rate: 2000 },
+    { desc: 'Development (20h)', qty: 20, rate: 95 },
+  ];
+
+  const symbols = { USD: '$', EUR: '€', GBP: '£', CAD: 'CA$', AUD: 'A$' };
+
+  function fmt(n) {
+    const c = document.getElementById('currency').value;
+    return symbols[c] + (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function today() { return new Date().toISOString().split('T')[0]; }
+  function addDays(d, n) { const dt = new Date(d); dt.setDate(dt.getDate() + n); return dt.toISOString().split('T')[0]; }
+  function fmtDate(s) { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${m}/${d}/${y}`; }
+  function g(id) { return (document.getElementById(id) || {}).value || ''; }
+
+  function renderUsageBar() {
+    const remaining = FREE_LIMIT - invoiceCount;
+    const pct = Math.round((invoiceCount / FREE_LIMIT) * 100);
+    const fillColor = isPro ? '#1D9E75' : (invoiceCount >= FREE_LIMIT ? '#E24B4A' : (invoiceCount >= 2 ? '#BA7517' : '#1D9E75'));
+    document.getElementById('usageBar').innerHTML = isPro ? `
+      <div class="usage-top">
+        <span class="usage-label">Plan <span class="badge badge-pro">Pro</span></span>
+        <span class="usage-count">Unlimited invoices</span>
+      </div>
+      <div class="usage-track"><div class="usage-fill" style="width:100%;background:#1D9E75"></div></div>
+    ` : `
+      <div class="usage-top">
+        <span class="usage-label">Free plan <span class="badge badge-free">${invoiceCount}/${FREE_LIMIT} used</span></span>
+        <button class="upgrade-link" onclick="showWall(false)">Upgrade to Pro</button>
+      </div>
+      <div class="usage-track"><div class="usage-fill" style="width:${Math.min(pct, 100)}%;background:${fillColor}"></div></div>
+      <p style="font-size:11px;color:${invoiceCount >= FREE_LIMIT ? 'var(--danger-text)' : 'var(--text3)'};margin-top:6px">
+        ${invoiceCount >= FREE_LIMIT ? 'Limit reached — upgrade to download more invoices' : `${remaining} free download${remaining === 1 ? '' : 's'} remaining`}
+      </p>
+    `;
+  }
+
+  function showWall(fromDownload) {
+    wallOpen = true;
+    document.getElementById('previewArea').innerHTML = `
+      <div class="wall-wrap">
+        <div class="wall-card">
+          <div class="wall-icon">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="9" width="14" height="10" rx="2" stroke="#854F0B" stroke-width="1.5"/><path d="M7 9V6a3 3 0 016 0v3" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="wall-title">You've used your 3 free invoices</div>
+          <div class="wall-sub">Upgrade to Pro for unlimited invoices, logo upload, and client history.</div>
+          <div class="wall-features">
+            <div class="wall-feature"><span class="check"><svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2 5l2 2 4-4" stroke="#3B6D11" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Unlimited invoice downloads</div>
+            <div class="wall-feature"><span class="check"><svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2 5l2 2 4-4" stroke="#3B6D11" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Logo & brand customization</div>
+            <div class="wall-feature"><span class="check"><svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2 5l2 2 4-4" stroke="#3B6D11" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Saved clients & invoice history</div>
+            <div class="wall-feature"><span class="check"><svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2 5l2 2 4-4" stroke="#3B6D11" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Send invoices by email</div>
+          </div>
+          <div class="wall-price">$9<span style="font-size:14px;font-weight:400;color:#666">/mo</span></div>
+          <div class="wall-price-sub">or $79/year — save 27%</div>
+          <button class="wall-cta" onclick="window.open('${STRIPE_LINK}','_blank')">Upgrade to Pro</button>
+          ${fromDownload ? `<button class="wall-dismiss" onclick="dismissWall()">Keep browsing for free</button>` : ''}
+        </div>
+      </div>`;
+    document.getElementById('downloadBtn').disabled = true;
+  }
+
+  function dismissWall() {
+    wallOpen = false;
+    document.getElementById('previewArea').innerHTML = '<div class="inv-doc" id="invPreview"></div>';
+    document.getElementById('downloadBtn').disabled = false;
+    renderPreview();
+  }
+
+  function handleDownload() {
+    if (!isPro && invoiceCount >= FREE_LIMIT) { showWall(true); return; }
+    if (!isPro) {
+      invoiceCount++;
+      localStorage.setItem('inv_count', invoiceCount);
+      renderUsageBar();
+      if (invoiceCount >= FREE_LIMIT) { setTimeout(() => showWall(true), 800); }
+    }
+    downloadPDF();
+  }
+
+  function downloadPDF() {
+    const el = document.getElementById('invPreview').cloneNode(true);
+    el.style.padding = '2cm';
+    html2pdf().set({
+      margin: 0,
+      filename: `${g('invNumber') || 'invoice'}.pdf`,
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+    }).from(el).save();
+  }
+
+  function renderItems() {
+    document.getElementById('itemsList').innerHTML = items.map((it, i) => `
+      <div class="item-row">
+        <input value="${it.desc}" oninput="items[${i}].desc=this.value;renderPreview()" placeholder="Description">
+        <input type="number" value="${it.qty}" min="0" oninput="items[${i}].qty=+this.value;renderAll()" style="text-align:center">
+        <input type="number" value="${it.rate}" min="0" oninput="items[${i}].rate=+this.value;renderAll()">
+        <button class="del-btn" onclick="removeItem(${i})">×</button>
+      </div>`).join('');
+  }
+
+  function addItem() { items.push({ desc: '', qty: 1, rate: 0 }); renderItems(); renderPreview(); }
+  function removeItem(i) { items.splice(i, 1); renderItems(); renderPreview(); }
+
+  function calcTotals() {
+    const sub = items.reduce((s, it) => s + (it.qty * it.rate), 0);
+    const tax = sub * (+(g('taxRate') || 0) / 100);
+    return { sub, tax, total: sub + tax };
+  }
+
+  function renderTotals() {
+    const { sub, tax, total } = calcTotals();
+    document.getElementById('subtotalDisplay').textContent = fmt(sub);
+    document.getElementById('taxDisplay').textContent = fmt(tax);
+    document.getElementById('totalDisplay').textContent = fmt(total);
+  }
+
+  function renderPreview() {
+    if (wallOpen) return;
+    const { sub, tax, total } = calcTotals();
+    const taxRate = +(g('taxRate') || 0);
+    const el = document.getElementById('invPreview');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="inv-header">
+        <div>
+          <div class="inv-brand">${g('fromName') || 'Your Company'}</div>
+          <div style="font-size:11px;color:#888;margin-top:2px;white-space:pre-line">${g('fromAddress')}</div>
+          <div style="font-size:11px;color:#888">${g('fromEmail')} ${g('fromPhone')}</div>
+        </div>
+        <div class="inv-meta">
+          <div class="inv-num">${g('invNumber') || 'INV-001'}</div>
+          <div>Issued: ${fmtDate(g('invDate'))}</div>
+          <div>Due: ${fmtDate(g('dueDate'))}</div>
+        </div>
+      </div>
+      <div class="inv-parties">
+        <div><div class="inv-party-label">From</div><div class="inv-party-name">${g('fromName')}</div><div class="inv-party-detail">${g('fromAddress')}</div></div>
+        <div><div class="inv-party-label">Bill to</div><div class="inv-party-name">${g('toName') || 'Client'}</div><div class="inv-party-detail">${g('toAddress')}</div></div>
+      </div>
+      <table class="inv-table">
+        <thead><tr><th style="text-align:left">Description</th><th>Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead>
+        <tbody>${items.map(it => `<tr><td>${it.desc || '—'}</td><td style="text-align:center">${it.qty}</td><td style="text-align:right">${fmt(it.rate)}</td><td style="text-align:right">${fmt(it.qty * it.rate)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="inv-totals">
+        <div class="inv-tr"><span>Subtotal</span><span>${fmt(sub)}</span></div>
+        ${taxRate > 0 ? `<div class="inv-tr"><span>Tax (${taxRate}%)</span><span>${fmt(tax)}</span></div>` : ''}
+        <div class="inv-tr grand"><span>Total</span><span>${fmt(total)}</span></div>
+      </div>
+      ${g('notes') ? `<div class="inv-footer">${g('notes')}</div>` : ''}
+    `;
+  }
+
+  function renderAll() { renderTotals(); renderPreview(); }
+
+  document.getElementById('invDate').value = today();
+  document.getElementById('dueDate').value = addDays(today(), 30);
+  document.querySelectorAll('input, textarea, select').forEach(el => el.addEventListener('input', renderAll));
+
+  renderUsageBar();
+  renderItems();
+  renderAll();
+</script>
+</body>
+</html>
